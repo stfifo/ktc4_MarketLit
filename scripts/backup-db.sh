@@ -13,8 +13,8 @@ set -euo pipefail
 umask 077
 . "$(dirname "$0")/deploy-lib.sh"
 
-BUCKET="basis-db-backup-marketlit"
-REGION="ap-northeast-2"
+BUCKET="basis-db-backup-104679666526"
+REGION="ap-southeast-2"
 PREV_SHA="${1:-unknown}"
 
 if [ -z "$(docker compose ps --status running -q db)" ]; then

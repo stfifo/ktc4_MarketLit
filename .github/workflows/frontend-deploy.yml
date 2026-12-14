@@ -43,7 +43,7 @@ jobs:
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/ktc-github-deploy
-          aws-region: ap-northeast-2
+          aws-region: ap-southeast-2
 
       - name: S3 배포
         run: |

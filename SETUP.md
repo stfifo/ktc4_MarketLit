@@ -109,7 +109,7 @@ DB 데이터는 서버 디스크(`pgdata` 볼륨)에만 있어서, 서버를 삭
 ### 사전 준비 (서버에 한 번)
 
 - AWS CLI v2 를 ubuntu 사용자가 쓸 수 있게 설치한다. `aws --version` 으로 확인한다.
-- S3 버킷 `basis-db-backup-marketlit` (서울 리전, 퍼블릭 액세스 모두 차단).
+- S3 버킷 `basis-db-backup-104679666526` (서울 리전, 퍼블릭 액세스 모두 차단).
   수명 주기 규칙으로 30일이 지난 파일을 지운다. 배포가 30일 이상 없으면 백업이 모두 지워질 수 있다.
 - EC2 에 붙은 IAM 역할(`ktc-ec2`)이 이 버킷에 읽기·쓰기·삭제를 할 수 있어야 한다. 별도 키는 저장하지 않는다.
 - 롤백이 되돌아갈 곳을 적은 파일 `~/.basis-deploy-last-good` 을 한 번 만든다. 내용은 "지금 배포돼 있는 커밋 전체 SHA 와 DB 마이그레이션 버전" 한 줄이다.
@@ -130,7 +130,7 @@ cat ~/.basis-deploy-last-good
 백업(S3) → 빌드 → 수집기 제거(있으면) → db·backend·caddy 기동(healthy 까지 대기) → 수집기 기동(있으면) → 이전 이미지 정리 → (워크플로) 외부 smoke test → 마지막 성공 확정(promote.sh)
 ```
 
-- 백업: `pg_dump` 결과를 `s3://basis-db-backup-marketlit/basis_<날짜시각>_<마지막 성공 SHA 7자>_<DB 마이그레이션 버전>.sql` 로 올린다.
+- 백업: `pg_dump` 결과를 `s3://basis-db-backup-104679666526/basis_<날짜시각>_<마지막 성공 SHA 7자>_<DB 마이그레이션 버전>.sql` 로 올린다.
   서버의 임시 파일은 바로 지운다. db 컨테이너가 없을 때 건너뛰는 건 첫 배포(마지막 성공 기록이 없음)뿐이다. 기록이 있는데 db 가 꺼져 있으면 백업 없이 마이그레이션이 적용될 수 있어 배포를 멈춘다.
   업로드는 최대 3번 시도하고, 그래도 실패하거나 그 외 단계가 실패하면 아무것도 바꾸지 않고 배포를 멈춘다.
 - 수집기는 빌드가 끝난 뒤, backend 를 시작(마이그레이션)하기 직전에 멈추고 컨테이너를 제거한다(`docker compose rm -s -f collector`). 빌드하는 동안에는 계속 돈다.
@@ -188,7 +188,7 @@ bash scripts/rollback.sh --yes    # DB 버전이 다르면 alembic downgrade 로
 ```bash
 docker compose stop backend collector
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d postgres -c "DROP DATABASE \"$POSTGRES_DB\" WITH (FORCE)" -c "CREATE DATABASE \"$POSTGRES_DB\""'
-(umask 077; aws s3 cp s3://basis-db-backup-marketlit/<파일 이름> ~/restore.sql --region ap-northeast-2)
+(umask 077; aws s3 cp s3://basis-db-backup-104679666526/<파일 이름> ~/restore.sql --region ap-southeast-2)
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1' < ~/restore.sql
 rm ~/restore.sql
 # ~/.basis-deploy-last-good 의 첫 번째 값(전체 SHA)으로 코드를 맞춘다. 백업 파일 이름의 SHA 는 7자라 fetch 에 쓸 수 없다.
@@ -207,10 +207,10 @@ docker compose up -d --build
 docker compose up -d db
 
 # 2. 백업 목록에서 복구할 파일을 고른다. 이름의 날짜가 가장 최근인 것이 보통이다.
-aws s3 ls s3://basis-db-backup-marketlit/ --region ap-northeast-2
+aws s3 ls s3://basis-db-backup-104679666526/ --region ap-southeast-2
 
 # 3. 받아서 권한을 600 으로 둔다.
-(umask 077; aws s3 cp s3://basis-db-backup-marketlit/<파일 이름> ~/restore.sql --region ap-northeast-2)
+(umask 077; aws s3 cp s3://basis-db-backup-104679666526/<파일 이름> ~/restore.sql --region ap-southeast-2)
 
 # 4. 빈 DB 에 복구한다.
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -q -v ON_ERROR_STOP=1' < ~/restore.sql
